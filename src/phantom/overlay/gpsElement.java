@@ -38,7 +38,7 @@ public class gpsElement {
         private boolean hasHR;
         private double bearing;
         private String directionStr;
-        private final double radius = 6371000; // earth's mean radius in km
+        private static final double EARTH_MEAN_RADIUS_METERS = 6371000.0;
         private double distance;
         private double onGoingDistance;
         private double speed;        
@@ -132,9 +132,11 @@ public class gpsElement {
     double deltaLon = lon2 - lon1;
 
     double a = Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) * Math.sin(deltaLon / 2);
-    double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    // Floating point rounding can put a just outside [0, 1], making sqrt invalid.
+    a = Math.max(0.0, Math.min(1.0, a));
+    double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
 
-    distance = (radius * c);
+    distance = EARTH_MEAN_RADIUS_METERS * c;
 }
     
     public String getDirectionStr(){
