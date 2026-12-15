@@ -5,11 +5,6 @@
  */
 package phantom.overlay;
 
-import com.apple.eawt.AboutHandler;
-import com.apple.eawt.PreferencesHandler;
-import com.apple.eawt.AppEvent.AboutEvent;
-import com.apple.eawt.AppEvent.PreferencesEvent;
-import com.apple.eawt.Application;
 import java.awt.Color;
 import java.awt.Image;
 import java.awt.Toolkit;
@@ -59,20 +54,7 @@ public class PhantomOverlay extends javax.swing.JFrame {
         jSlider1.setValue(10);
        
     
-        Application macApplication = Application.getApplication();
-        macApplication.setEnabledPreferencesMenu(true);
-        macApplication.setAboutHandler((AboutEvent ae) -> {
-            jLabel14.setText("version "+SRT.getgStats().getAppVersion());
-            jLabel15.setText("Copyright © 2015-"+year+" Orbis Terrae");
-            jDialog2.setVisible(true);
-            });
-    
-    
-        macApplication.setPreferencesHandler((PreferencesEvent pe) -> {
-            jDialog1.setVisible(true);
-            });
-    
-       
+        // Use Swing menus instead of the removed Apple-only com.apple.eawt API.
     
      String filename;
         new FileDrop( System.out, jTextField1, new FileDrop.Listener()
@@ -113,10 +95,6 @@ public class PhantomOverlay extends javax.swing.JFrame {
                     return;
                     }
                     index = dataRead;
-        if(SRT.getgStats().isIsConstructed()== false){
-            throw new UnsupportedOperationException("Not supported yet.");
-            //SRT.setgStats(new globalStats(dataRead));
-        }
         SRT.getgStats().setFilename(sourceFile);
         SRT.getgStats().setIndex(dataRead);
         SRT.setStatData();
@@ -143,7 +121,6 @@ public class PhantomOverlay extends javax.swing.JFrame {
           imgIcon = new ImageIcon(getClass().getResource("/phantom/overlay/Phantom Overlay.png")).getImage();
         
         this.setIconImage(imgIcon);
-        macApplication.setDockIconImage(imgIcon);
        
     }
 
@@ -577,6 +554,18 @@ public class PhantomOverlay extends javax.swing.JFrame {
         });
         jMenu1.add(jMenuItem2);
 
+        javax.swing.JMenuItem preferencesItem = new javax.swing.JMenuItem("Preferences");
+        preferencesItem.addActionListener(evt -> jDialog1.setVisible(true));
+        jMenu1.add(preferencesItem);
+
+        javax.swing.JMenuItem aboutItem = new javax.swing.JMenuItem("About Phantom Overlay");
+        aboutItem.addActionListener(evt -> {
+            jLabel14.setText("version " + SRT.getgStats().getAppVersion());
+            jLabel15.setText("Copyright © 2015-" + year + " Orbis Terrae");
+            jDialog2.setVisible(true);
+        });
+        jMenu1.add(aboutItem);
+
         jMenuBar1.add(jMenu1);
 
         setJMenuBar(jMenuBar1);
@@ -731,10 +720,6 @@ public class PhantomOverlay extends javax.swing.JFrame {
         }
         index = dataRead;
         
-        if(SRT.getgStats().isIsConstructed()== false){
-            throw new UnsupportedOperationException("Not supported yet.");
-            //SRT.setgStats(new globalStats(dataRead));
-        }
         SRT.getgStats().setFilename(sourceFile);
         SRT.getgStats().setIndex(dataRead);
         SRT.setStatData();
@@ -787,10 +772,6 @@ public class PhantomOverlay extends javax.swing.JFrame {
         }
         index = dataRead;
         
-        if(SRT.getgStats().isIsConstructed()== false){
-            throw new UnsupportedOperationException("Not supported yet.");
-            //SRT.setgStats(new globalStats(dataRead));
-        }
         SRT.getgStats().setFilename(sourceFile);
         SRT.getgStats().setIndex(dataRead);
         SRT.setStatData();
