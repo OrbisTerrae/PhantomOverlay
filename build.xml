@@ -89,4 +89,13 @@
     nbproject/build-impl.xml file. 
 
     -->
+<target name="test-regression" depends="compile">
+    <mkdir dir="${build.test.classes.dir}"/>
+    <javac srcdir="test" destdir="${build.test.classes.dir}" includes="phantom/overlay/*RegressionTest.java" source="${javac.source}" target="${javac.target}" encoding="${source.encoding}" includeantruntime="false">
+        <classpath path="${build.classes.dir}:${javac.classpath}"/>
+    </javac>
+    <java classname="phantom.overlay.SRTRegressionTest" fork="true" failonerror="true">
+        <classpath path="${build.test.classes.dir}:${build.classes.dir}:${javac.classpath}"/>
+    </java>
+</target>
 </project>
