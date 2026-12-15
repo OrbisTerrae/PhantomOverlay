@@ -769,6 +769,11 @@ public class PhantomOverlay extends javax.swing.JFrame {
             dataRead = SRT.loadFile(sourceFile);
         } catch (IOException ex) {
             Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
+            jLabel3.setForeground(Color.red);
+            jLabel1.setText("Unable to read:");
+            jLabel2.setText("");
+            jLabel3.setText(srcFile);
+            return;
         }
         index = dataRead;
         
