@@ -37,9 +37,9 @@ import javax.swing.JFileChooser;
  */
 public class PhantomOverlay extends javax.swing.JFrame {
     
-    static private SRT myPhantomOverlay ;
-    static private String sourceFile= "";
-    static private int index=0;
+    private final SRT srt = new SRT();
+    private String sourceFile= "";
+    private int index=0;
     static int year;
     private File[] selectedSourceFiles = new File[0];
     private File outputDirectory;
@@ -533,7 +533,7 @@ public class PhantomOverlay extends javax.swing.JFrame {
 
         javax.swing.JMenuItem aboutItem = new javax.swing.JMenuItem("About Phantom Overlay");
         aboutItem.addActionListener(evt -> {
-            jLabel14.setText("version " + SRT.getgStats().getAppVersion());
+            jLabel14.setText("version " + srt.getgStats().getAppVersion());
             jLabel15.setText("Copyright © 2015-" + year + " Orbis Terrae");
             jDialog2.setVisible(true);
         });
@@ -654,7 +654,7 @@ public class PhantomOverlay extends javax.swing.JFrame {
         SwingWorker<List<BatchExportService.FileResult>, ExportProgress> worker = new SwingWorker<List<BatchExportService.FileResult>, ExportProgress>() {
             @Override
             protected List<BatchExportService.FileResult> doInBackground() {
-                return new BatchExportService().exportFiles(inputFiles, destination, exportGpx, exportKml, exportFcpxml,
+                return new BatchExportService(srt).exportFiles(inputFiles, destination, exportGpx, exportKml, exportFcpxml,
                         (completed, total, fileName) -> publish(new ExportProgress(completed, total, fileName)));
             }
 
@@ -764,19 +764,19 @@ public class PhantomOverlay extends javax.swing.JFrame {
     private IOException loadFlight(File file) {
         try {
             String path = file.getCanonicalPath();
-            int dataRead = SRT.loadFile(path);
+            int dataRead = srt.loadFile(path);
             sourceFile = path;
             index = dataRead;
             jTextField1.setText(path);
-            SRT.getgStats().setFilename(path);
-            SRT.getgStats().setIndex(dataRead);
-            SRT.setStatData();
-            SRT.getgStats().setFCPXMLstandalone(false);
-            jLabel1.setText("On " + SRT.getgStats().getDateStr() + " at " + SRT.getgStats().getStartTimeStr());
-            jLabel2.setText("Duration: " + SRT.getgStats().getDurationInt() + "s - " + dataRead + " points read.");
+            srt.getgStats().setFilename(path);
+            srt.getgStats().setIndex(dataRead);
+            srt.setStatData();
+            srt.getgStats().setFCPXMLstandalone(false);
+            jLabel1.setText("On " + srt.getgStats().getDateStr() + " at " + srt.getgStats().getStartTimeStr());
+            jLabel2.setText("Duration: " + srt.getgStats().getDurationInt() + "s - " + dataRead + " points read.");
             jLabel3.setForeground(Color.black);
-            jLabel3.setText("Alt Max: " + SRT.getgStats().getMaxAltFloat() + "m - Distance: "
-                    + SRT.round(SRT.getgStats().getDistance(), 2) + "m");
+            jLabel3.setText("Alt Max: " + srt.getgStats().getMaxAltFloat() + "m - Distance: "
+                    + SRT.round(srt.getgStats().getDistance(), 2) + "m");
             jLabel4.setText("");
             jLabel7.setText("");
             jLabel8.setText("");
@@ -866,22 +866,22 @@ public class PhantomOverlay extends javax.swing.JFrame {
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
         // TODO add your handling code here:
         if(jCheckBox4.isSelected()){
-            SRT.getgStats().setHasTemp(true);
-            SRT.getgStats().setTempInt(jSlider1.getValue());
-            System.out.println("Temperature "+ SRT.getgStats().isHasTemp()+" at "+SRT.getgStats().getTempInt()+"°");
+            srt.getgStats().setHasTemp(true);
+            srt.getgStats().setTempInt(jSlider1.getValue());
+            System.out.println("Temperature "+ srt.getgStats().isHasTemp()+" at "+srt.getgStats().getTempInt()+"°");
         }
         else{
-            SRT.getgStats().setHasTemp(false);
+            srt.getgStats().setHasTemp(false);
         }
         if(jCheckBox5.isSelected()){
-            SRT.getgStats().setHasHR(true);
-            SRT.getgStats().setHRInt(jSlider2.getValue());
+            srt.getgStats().setHasHR(true);
+            srt.getgStats().setHRInt(jSlider2.getValue());
         }
         else{
-            SRT.getgStats().setHasHR(false);
+            srt.getgStats().setHasHR(false);
         }
         if(jCheckBox6.isSelected()){
-            SRT.getgStats().setHasPower(true);
+            srt.getgStats().setHasPower(true);
             int max = 0;
             int min = 0;
             String maxStr = jTextField2.getText();
@@ -890,17 +890,17 @@ public class PhantomOverlay extends javax.swing.JFrame {
                 max= Integer.parseInt(maxStr);
                 min= Integer.parseInt(minStr);
                 if(max > min){
-                    SRT.getgStats().setPowerMaxInt(max);
-                    SRT.getgStats().setPowerMinInt(min);
+                    srt.getgStats().setPowerMaxInt(max);
+                    srt.getgStats().setPowerMinInt(min);
                 }
                 else{   
-                    SRT.getgStats().setHasPower(false);
+                    srt.getgStats().setHasPower(false);
                     jCheckBox6.setSelected(false);
                     jTextField2.setText("100");
                     jTextField3.setText("0");
                 }
             }catch(NumberFormatException e){
-                SRT.getgStats().setHasPower(false);
+                srt.getgStats().setHasPower(false);
                 jCheckBox6.setSelected(false);
                 jTextField2.setText("100");
                 jTextField3.setText("0");
@@ -908,7 +908,7 @@ public class PhantomOverlay extends javax.swing.JFrame {
 
         }
         else{
-            SRT.getgStats().setHasPower(false);
+            srt.getgStats().setHasPower(false);
         }
         jDialog1.dispose();
     }//GEN-LAST:event_jButton3ActionPerformed
@@ -948,18 +948,6 @@ public class PhantomOverlay extends javax.swing.JFrame {
         
        
         //</editor-fold>
-
-
-
-        myPhantomOverlay = new SRT();
-        
-        
-        String srcFileNm = "";
-        sourceFile = srcFileNm;
-        
-    
-    
-    
         //DJIOverlay.statfromSRT.setHasTemp(false);
         //DJIOverlay.statfromSRT.setHasHR(false);
         

@@ -12,38 +12,42 @@ public final class SRTRegressionTest {
     private static final String CUE2 = "2\n00:00:01,000 --> 00:00:02,000\nHOME(6.0,45.0) 2024.01.02 12:00:01\nGPS(6.001,45.001,12) BAROMETER:0\nISO:200 Shutter:240 EV: 0 Fnum:F2.8";
 
     public static void main(String[] args) throws Exception {
-        new SRT();
+        SRT srt = new SRT();
         Path input = Files.createTempFile("phantom-flight", ".srt");
         Files.write(input, (CUE1 + "\n" + CUE2).getBytes(StandardCharsets.UTF_8));
-        check(SRT.loadFile(input.toString()) == 2, "two cues parse without trailing blank line");
-        check(SRT.getDatafromSRT()[2].getAltFloat() == 12f, "second cue altitude parsed");
-        check(SRT.getExiffromSRT()[2].getISO() == 200, "camera metadata parsed");
+        check(srt.loadFile(input.toString()) == 2, "two cues parse without trailing blank line");
+        check(srt.getDatafromSRT()[2].getAltFloat() == 12f, "second cue altitude parsed");
+        check(srt.getExiffromSRT()[2].getISO() == 200, "camera metadata parsed");
+        SRT secondContext = new SRT();
+        check(secondContext.getDatafromSRT()[1] == null && srt.getDatafromSRT()[2].getAltFloat() == 12f,
+                "each SRT instance owns separate flight data");
+        check(secondContext.getgStats() != srt.getgStats(), "each SRT instance owns separate statistics");
 
-        SRT.getgStats().setFilename("stable-flight");
-        SRT.getgStats().setIndex(2);
-        SRT.getgStats().setHasTemp(true);
-        SRT.getgStats().setTempInt(20);
-        SRT.getgStats().setHasHR(true);
-        SRT.getgStats().setHRInt(100);
-        SRT.setStatData();
-        float generatedTemp = SRT.getDatafromSRT()[2].getTempFloat();
-        int generatedHeartRate = SRT.getDatafromSRT()[2].getHRInt();
-        double finalSpeed = SRT.getgStats().getPrevHSpeed()[0];
-        double finalBearing = SRT.getgStats().getPreviousBearing();
-        SRT.setStatData();
-        check(SRT.getDatafromSRT()[2].getTempFloat() == generatedTemp, "generated temperature is stable");
-        check(SRT.getDatafromSRT()[2].getHRInt() == generatedHeartRate, "generated heart rate is stable");
-        check(SRT.getgStats().getPrevHSpeed()[0] == finalSpeed, "motion speed history resets for repeat calculations");
-        check(SRT.getgStats().getPreviousBearing() == finalBearing, "bearing history resets for repeat calculations");
+        srt.getgStats().setFilename("stable-flight");
+        srt.getgStats().setIndex(2);
+        srt.getgStats().setHasTemp(true);
+        srt.getgStats().setTempInt(20);
+        srt.getgStats().setHasHR(true);
+        srt.getgStats().setHRInt(100);
+        srt.setStatData();
+        float generatedTemp = srt.getDatafromSRT()[2].getTempFloat();
+        int generatedHeartRate = srt.getDatafromSRT()[2].getHRInt();
+        double finalSpeed = srt.getgStats().getPrevHSpeed()[0];
+        double finalBearing = srt.getgStats().getPreviousBearing();
+        srt.setStatData();
+        check(srt.getDatafromSRT()[2].getTempFloat() == generatedTemp, "generated temperature is stable");
+        check(srt.getDatafromSRT()[2].getHRInt() == generatedHeartRate, "generated heart rate is stable");
+        check(srt.getgStats().getPrevHSpeed()[0] == finalSpeed, "motion speed history resets for repeat calculations");
+        check(srt.getgStats().getPreviousBearing() == finalBearing, "bearing history resets for repeat calculations");
 
         Files.write(input, CUE1.getBytes(StandardCharsets.UTF_8));
-        check(SRT.loadFile(input.toString()) == 1, "reload parses one cue");
-        check(SRT.getDatafromSRT()[2] == null, "reload clears stale cues");
-        SRT.getgStats().setFilename(input.toString());
-        SRT.getgStats().setIndex(1);
-        SRT.setStatData();
+        check(srt.loadFile(input.toString()) == 1, "reload parses one cue");
+        check(srt.getDatafromSRT()[2] == null, "reload clears stale cues");
+        srt.getgStats().setFilename(input.toString());
+        srt.getgStats().setIndex(1);
+        srt.setStatData();
         Path oneCueMotion = input.resolveSibling("one-cue.Motion.fcpxml");
-        SRT.convertToFCPXMLMotion(oneCueMotion.toString(), 1);
+        srt.convertToFCPXMLMotion(oneCueMotion.toString(), 1);
         check(parseXml(oneCueMotion).getElementsByTagName("param").getLength() > 0, "Motion FCPXML exports a one-cue flight");
         Files.deleteIfExists(oneCueMotion);
 
@@ -54,28 +58,28 @@ public final class SRTRegressionTest {
             longFlight.append(cueNumber).append('\n').append(cueBody);
         }
         Files.write(input, longFlight.toString().getBytes(StandardCharsets.UTF_8));
-        check(SRT.loadFile(input.toString()) == 6001, "flight grows beyond the former 5,999 cue limit");
-        check(SRT.getDatafromSRT().length > 6001 && SRT.getDatafromSRT()[6001] != null, "expanded cue data is retained");
+        check(srt.loadFile(input.toString()) == 6001, "flight grows beyond the former 5,999 cue limit");
+        check(srt.getDatafromSRT().length > 6001 && srt.getDatafromSRT()[6001] != null, "expanded cue data is retained");
 
         boolean malformedRejected = false;
         Files.write(input, CUE1.replace("GPS(6.0,45.0,10)", "NO_GPS").getBytes(StandardCharsets.UTF_8));
-        try { SRT.loadFile(input.toString()); } catch (IOException ex) { malformedRejected = ex.getMessage().contains("Invalid GPS data"); }
+        try { srt.loadFile(input.toString()); } catch (IOException ex) { malformedRejected = ex.getMessage().contains("Invalid GPS data"); }
         check(malformedRejected, "bad GPS cue reports a useful IOException");
-        check(SRT.getDatafromSRT()[1] != null && SRT.getExiffromSRT()[1] != null, "failed load preserves the last valid flight");
+        check(srt.getDatafromSRT()[1] != null && srt.getExiffromSRT()[1] != null, "failed load preserves the last valid flight");
 
         boolean nonFiniteRejected = false;
         Files.write(input, CUE1.replace("GPS(6.0,45.0,10)", "GPS(NaN,45.0,10)").getBytes(StandardCharsets.UTF_8));
-        try { SRT.loadFile(input.toString()); } catch (IOException ex) { nonFiniteRejected = ex.getMessage().contains("Invalid numeric data"); }
+        try { srt.loadFile(input.toString()); } catch (IOException ex) { nonFiniteRejected = ex.getMessage().contains("Invalid numeric data"); }
         check(nonFiniteRejected, "non-finite GPS coordinates are rejected");
 
         boolean outOfRangeRejected = false;
         Files.write(input, CUE1.replace("HOME(6.0,45.0)", "HOME(100.0,45.0)").getBytes(StandardCharsets.UTF_8));
-        try { SRT.loadFile(input.toString()); } catch (IOException ex) { outOfRangeRejected = ex.getMessage().contains("Invalid numeric data"); }
+        try { srt.loadFile(input.toString()); } catch (IOException ex) { outOfRangeRejected = ex.getMessage().contains("Invalid numeric data"); }
         check(outOfRangeRejected, "out-of-range GPS coordinates are rejected");
 
         boolean metadataOnlyRejected = false;
         Files.write(input, CUE1.replace("HOME(6.0,45.0) 2024.01.02 12:00:00", "<font size=\"36\">FrameCnt : 1").getBytes(StandardCharsets.UTF_8));
-        try { SRT.loadFile(input.toString()); } catch (IOException ex) { metadataOnlyRejected = ex.getMessage().contains("camera metadata only"); }
+        try { srt.loadFile(input.toString()); } catch (IOException ex) { metadataOnlyRejected = ex.getMessage().contains("camera metadata only"); }
         check(metadataOnlyRejected, "metadata-only subtitle explains missing GPS");
 
         gpsElement point = new gpsElement("0", "0", "2024.01.02", "12:00:00", "0", "0", "0");
@@ -83,28 +87,28 @@ public final class SRTRegressionTest {
         check(Double.isFinite(point.getDistance()) && point.getDistance() > 20_000_000, "antipodal distance is finite");
 
         Files.write(input, (CUE1 + "\n" + CUE2).getBytes(StandardCharsets.UTF_8));
-        SRT.loadFile(input.toString());
-        SRT.getgStats().setIndex(2);
-        SRT.getgStats().setFilename(input.toString());
-        SRT.setStatData();
+        srt.loadFile(input.toString());
+        srt.getgStats().setIndex(2);
+        srt.getgStats().setFilename(input.toString());
+        srt.setStatData();
         String baseName = "flight & <test>-é";
-        Path gpx = input.resolveSibling(baseName + ".SRT.GPX");
-        SRT.convertToGPX(gpx.toString(), 2);
+        Path gpx = input.resolveSibling(baseName + ".srt.GPX");
+        srt.convertToGPX(gpx.toString(), 2);
         String xml = new String(Files.readAllBytes(gpx), StandardCharsets.UTF_8);
         check(xml.contains("flight &amp; &lt;test&gt;-é"), "GPX filename is escaped as UTF-8 XML");
         check("flight & <test>-é".equals(parseXml(gpx).getElementsByTagName("name").item(0).getTextContent()), "GPX filename round-trips through XML parsing");
 
-        Path kml = input.resolveSibling(baseName + ".SRT.kml");
-        SRT.convertToKML(kml.toString(), 2);
+        Path kml = input.resolveSibling(baseName + ".srt.kml");
+        srt.convertToKML(kml.toString(), 2);
         check(parseXml(kml).getElementsByTagName("name").getLength() > 0, "KML with escaped filename is valid XML");
 
-        Path motion = input.resolveSibling(baseName + ".SRT.Motion.fcpxml");
-        SRT.convertToFCPXMLMotion(motion.toString(), 2);
+        Path motion = input.resolveSibling(baseName + ".srt.Motion.fcpxml");
+        srt.convertToFCPXMLMotion(motion.toString(), 2);
         check(parseXml(motion).getElementsByTagName("media").item(0).getAttributes().getNamedItem("name").getNodeValue().equals(baseName), "Motion FCPXML filename round-trips through XML parsing");
 
-        Path fcpxml = input.resolveSibling(baseName + ".SRT.text.fcpxml");
-        SRT.getgStats().setFCPXMLstandalone(false);
-        SRT.convertToFCPXMLText(fcpxml.toString(), 2);
+        Path fcpxml = input.resolveSibling(baseName + ".srt.text.fcpxml");
+        srt.getgStats().setFCPXMLstandalone(false);
+        srt.convertToFCPXMLText(fcpxml.toString(), 2);
         check(parseXml(fcpxml).getDocumentElement() != null, "FCPXML with escaped filename is valid XML");
 
         Path batchSourceOne = Files.createTempDirectory("phantom-source-one").resolve("duplicate.srt");
@@ -138,18 +142,18 @@ public final class SRTRegressionTest {
         String flatAltitude = CUE1.replace("GPS(6.0,45.0,10)", "GPS(6.0,45.0,0)")
                 + "\n" + CUE2.replace("GPS(6.001,45.001,12)", "GPS(6.001,45.001,0)");
         Files.write(input, flatAltitude.getBytes(StandardCharsets.UTF_8));
-        SRT.loadFile(input.toString());
-        SRT.getgStats().setFilename(input.toString());
-        SRT.getgStats().setIndex(2);
-        SRT.setStatData();
-        check(SRT.getgStats().getMaxAltFloat() == 0f, "flat flight altitude range is represented as zero");
+        srt.loadFile(input.toString());
+        srt.getgStats().setFilename(input.toString());
+        srt.getgStats().setIndex(2);
+        srt.setStatData();
+        check(srt.getgStats().getMaxAltFloat() == 0f, "flat flight altitude range is represented as zero");
         Path flatMotion = input.resolveSibling("flat.Motion.fcpxml");
-        SRT.convertToFCPXMLMotion(flatMotion.toString(), 2);
+        srt.convertToFCPXMLMotion(flatMotion.toString(), 2);
         check(!Files.readString(flatMotion).contains("NaN"), "Motion FCPXML avoids NaN altitude values");
         parseXml(flatMotion);
         Files.deleteIfExists(flatMotion);
         Path flatText = input.resolveSibling("flat.text.fcpxml");
-        SRT.convertToFCPXMLText(flatText.toString(), 2);
+        srt.convertToFCPXMLText(flatText.toString(), 2);
         check(!Files.readString(flatText).contains("NaN"), "Text FCPXML avoids NaN altitude values");
         parseXml(flatText);
         Files.deleteIfExists(flatText);
@@ -165,7 +169,7 @@ public final class SRTRegressionTest {
         Files.deleteIfExists(batchSourceTwo.getParent());
         Files.deleteIfExists(batchInvalid);
         Files.deleteIfExists(batchOutput);
-        System.out.println("Passed 37 regression checks.");
+        System.out.println("Passed 39 regression checks.");
     }
 
     private static org.w3c.dom.Document parseXml(Path path) throws Exception {

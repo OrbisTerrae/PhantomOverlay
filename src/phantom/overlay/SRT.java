@@ -21,9 +21,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class SRT {
-     private static gpsElement datafromSRT[];
-     private static exifElement exiffromSRT[];
-     private static globalStats gStats;
+     private gpsElement datafromSRT[];
+     private exifElement exiffromSRT[];
+     private globalStats gStats;
 
     public static double round(double value, int places) {
         if (places < 0) throw new IllegalArgumentException();
@@ -33,7 +33,7 @@ public class SRT {
         return bd.doubleValue();
     }
 
-    private static String outputName(String filename, String suffix) {
+    private String outputName(String filename, String suffix) {
         String name = new File(filename).getName();
         if (name.toLowerCase().endsWith(suffix.toLowerCase())) {
             name = name.substring(0, name.length() - suffix.length());
@@ -44,7 +44,7 @@ public class SRT {
         return xmlEscape(name);
     }
 
-    private static String xmlEscape(String value) {
+    private String xmlEscape(String value) {
         if (value == null) return "";
         return value.replace("&", "&amp;")
                 .replace("<", "&lt;")
@@ -53,7 +53,7 @@ public class SRT {
                 .replace("'", "&apos;");
     }
 
-    private static float normalizedAltitude(float altitude) {
+    private float normalizedAltitude(float altitude) {
         float maximum = gStats.getMaxAltFloat();
         if (!Float.isFinite(altitude) || !Float.isFinite(maximum) || maximum <= 0) return 0f;
         float normalized = altitude / maximum;
@@ -67,31 +67,31 @@ public class SRT {
         exiffromSRT = new exifElement[6000]; // 1 object per second = good margin
     }
     
-    public static exifElement[] getExiffromSRT() {
+    public exifElement[] getExiffromSRT() {
         return exiffromSRT;
     }
 
-    public static void setExiffromSRT(exifElement[] exiffromSRT) {
-        SRT.exiffromSRT = exiffromSRT;
+    public void setExiffromSRT(exifElement[] exiffromSRT) {
+        this.exiffromSRT = exiffromSRT;
     }
 
-    public static gpsElement[] getDatafromSRT() {
+    public gpsElement[] getDatafromSRT() {
         return datafromSRT;
     }
 
-    public static void setDatafromSRT(gpsElement[] datafromSRT) {
-        SRT.datafromSRT = datafromSRT;
+    public void setDatafromSRT(gpsElement[] datafromSRT) {
+        this.datafromSRT = datafromSRT;
     }
 
-    public static globalStats getgStats() {
+    public globalStats getgStats() {
         return gStats;
     }
 
-    public static void setgStats(globalStats gStats) {
-        SRT.gStats = gStats;
+    public void setgStats(globalStats gStats) {
+        this.gStats = gStats;
     }
  
-    public static int convertToKML(String filename, int dataRead) throws IOException{
+    public int convertToKML(String filename, int dataRead) throws IOException{
         
         File outFile = new File(filename);
         outFile.createNewFile();
@@ -190,7 +190,7 @@ public class SRT {
      return 0;
     }
     
-    public static int convertToFCPXMLMotion(String filename, int dataRead) throws IOException{
+    public int convertToFCPXMLMotion(String filename, int dataRead) throws IOException{
         if (dataRead < 1) throw new IOException("Motion FCPXML requires at least one SRT cue.");
         int finalPointIndex = Math.max(1, dataRead - 1);
         File outFile = new File(filename);
@@ -300,7 +300,7 @@ public class SRT {
         return 0;
     }    
     
-    public static int convertToFCPXMLText(String filename, int dataRead) throws IOException{
+    public int convertToFCPXMLText(String filename, int dataRead) throws IOException{
                 
         File outFile = new File(filename);
         outFile.createNewFile();
@@ -570,7 +570,7 @@ public class SRT {
         return 0;
     }
     
-    public static int convertToGPX(String filename, int dataRead) throws IOException{
+    public int convertToGPX(String filename, int dataRead) throws IOException{
         
         /* offset algorithm: START */
         File outFile = new File(filename);
@@ -646,7 +646,7 @@ public class SRT {
      return 0;
     }
     
-    public static int loadFile(String filename) throws IOException {
+    public int loadFile(String filename) throws IOException {
         if (datafromSRT == null || exiffromSRT == null) {
             new SRT();
         }
@@ -755,7 +755,7 @@ public class SRT {
                 && longitude >= -180 && longitude <= 180;
     }
 
-    public static int fixStatHomeData(){
+    public int fixStatHomeData(){
     // fix when there are missing gps data
     int i;
     float lastValidLat =(float) -123456789.0;
@@ -806,7 +806,7 @@ public class SRT {
     return 0;
     }
     
-    public static int fixStatData(){
+    public int fixStatData(){
     // fix when there are missing gps data
     int i;
     String lastValidLatStr ="N/A";
@@ -867,7 +867,7 @@ public class SRT {
     return 0;
 }
 
-    public static int setMarker(){
+    public int setMarker(){
     float maxAlti = 0;
     float maxSpeed = 0;
     int i,j,k = 1;
@@ -932,7 +932,7 @@ public class SRT {
     return 0;
     }
     
-    public static int setStatData(){
+    public int setStatData(){
     // parsing the table of STR elements to extract usefull info
     gStats.resetFlightMotionState();
     float maxLat = (float) 0.0;

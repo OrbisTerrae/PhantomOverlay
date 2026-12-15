@@ -7,6 +7,16 @@ import java.util.List;
 
 /** Runs a multi-file export without depending on Swing components. */
 public final class BatchExportService {
+    private final SRT srt;
+
+    public BatchExportService() {
+        this(new SRT());
+    }
+
+    public BatchExportService(SRT srt) {
+        this.srt = srt;
+    }
+
     @FunctionalInterface
     public interface ProgressListener {
         void onProgress(int completed, int total, String fileName);
@@ -55,17 +65,17 @@ public final class BatchExportService {
             String sourcePath;
             try {
                 sourcePath = source.getCanonicalPath();
-                cueCount = SRT.loadFile(sourcePath);
+                cueCount = srt.loadFile(sourcePath);
             } catch (IOException error) {
                 result.loadError = error.getMessage();
                 progressListener.onProgress(i + 1, sources.length, source.getName());
                 continue;
             }
 
-            SRT.getgStats().setFilename(sourcePath);
-            SRT.getgStats().setIndex(cueCount);
-            SRT.getgStats().setFCPXMLstandalone(false);
-            SRT.setStatData();
+            srt.getgStats().setFilename(sourcePath);
+            srt.getgStats().setIndex(cueCount);
+            srt.getgStats().setFCPXMLstandalone(false);
+            srt.setStatData();
 
             String baseName = source.getName();
             if (outputDirectory != null && hasDuplicateName(sources, baseName)) {
@@ -90,9 +100,9 @@ public final class BatchExportService {
 
     private void export(FileResult result, String format, File target, int count, int kind) {
         try {
-            if (kind == 0) SRT.convertToGPX(target.getPath(), count);
-            else if (kind == 1) SRT.convertToKML(target.getPath(), count);
-            else SRT.convertToFCPXMLText(target.getPath(), count);
+            if (kind == 0) srt.convertToGPX(target.getPath(), count);
+            else if (kind == 1) srt.convertToKML(target.getPath(), count);
+            else srt.convertToFCPXMLText(target.getPath(), count);
             result.outputs.add(format + ": " + target.getName());
         } catch (IOException error) {
             result.errors.add(format + ": failed — " + error.getMessage());
