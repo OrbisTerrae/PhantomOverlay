@@ -13,21 +13,25 @@
     <property name="app.icon.icns" value="${basedir}/PhantomOverlay.icns"/>
     <property name="application.icon.icns" value="${basedir}/PhantomOverlay.icns"/>
 
-    <taskdef name="bundleapp"
-    classname="com.oracle.appbundler.AppBundlerTask"
-    classpath="lib/appbundler-1.0.jar" />
-    
-    <target name="Phantom Overlay">
-        <bundleapp outputdirectory="dist"
-            name="Phantom Overlay"
-            displayname="Phantom Overlay"
-            identifier="phantom.overlay.PhantomOverlay"
-            mainclassname="phantom.overlay.PhantomOverlay">
-            <classpath file="dist/Phantom Overlay.jar" />
-            <import file="nbproject/build-impl.xml"/>
-            <property name="app.icon.icns" value="${basedir}/PhantomOverlay.icns"/>
-            <property name="application.icon.icns" value="${basedir}/PhantomOverlay.icns"/>
-        </bundleapp>
+    <target name="app-image" depends="jar" description="Create a macOS app image with a bundled Java runtime">
+        <property name="app.image.input.dir" location="${build.dir}/app-image-input"/>
+        <delete dir="${app.image.input.dir}"/>
+        <mkdir dir="${app.image.input.dir}"/>
+        <copy file="${dist.jar}" todir="${app.image.input.dir}"/>
+        <copy file="${basedir}/lib/beansbinding-1.2.1.jar" todir="${app.image.input.dir}"/>
+        <exec executable="${java.home}/bin/jpackage" failonerror="true">
+            <arg value="--type"/><arg value="app-image"/>
+            <arg value="--name"/><arg value="Phantom Overlay"/>
+            <arg value="--input"/><arg file="${app.image.input.dir}"/>
+            <arg value="--main-jar"/><arg value="Phantom_Overlay.jar"/>
+            <arg value="--main-class"/><arg value="${main.class}"/>
+            <arg value="--dest"/><arg file="${dist.dir}"/>
+            <arg value="--app-version"/><arg value="1.2"/>
+            <arg value="--icon"/><arg file="${application.icon.icns}"/>
+        </exec>
+    </target>
+
+    <target name="Phantom Overlay" depends="app-image" description="Build the macOS app bundle">
     </target>
     <!--
 

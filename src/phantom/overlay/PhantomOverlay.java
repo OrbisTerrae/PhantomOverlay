@@ -8,14 +8,18 @@ package phantom.overlay;
 import java.awt.Color;
 import java.awt.Image;
 import java.awt.Toolkit;
+import java.io.File;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Calendar;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.ImageIcon;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -31,6 +35,8 @@ public class PhantomOverlay extends javax.swing.JFrame {
     static private String sourceFile= "";
     static private int index=0;
     static int year;
+    private File[] selectedSourceFiles = new File[0];
+    private File outputDirectory;
     
     /**
      * Creates new form MainUI
@@ -42,6 +48,14 @@ public class PhantomOverlay extends javax.swing.JFrame {
         
         year = Calendar.getInstance().get(Calendar.YEAR);
         jFileChooser1.setFileFilter(filter);
+        jFileChooser1.setMultiSelectionEnabled(true);
+        JMenuItem outputFolderItem = new JMenuItem("Choose Export Folder…");
+        outputFolderItem.addActionListener(event -> chooseOutputFolder());
+        JMenuItem sourceFolderItem = new JMenuItem("Export Beside Each SRT");
+        sourceFolderItem.addActionListener(event -> outputDirectory = null);
+        jMenu1.addSeparator();
+        jMenu1.add(outputFolderItem);
+        jMenu1.add(sourceFolderItem);
         
         jLabel1.setText("");
         jLabel2.setText("");
@@ -56,62 +70,15 @@ public class PhantomOverlay extends javax.swing.JFrame {
     
         // Use Swing menus instead of the removed Apple-only com.apple.eawt API.
     
-     String filename;
         new FileDrop( System.out, jTextField1, new FileDrop.Listener()
         {@Override
    public void filesDropped( java.io.File[] files )
-            {   for( int i = 0; i < files.length; i++ )
-                {   
-                    String srcFile;
-                    try{
-                        String name = files[i].getCanonicalPath();
-                    if(name.toLowerCase().endsWith(".srt") ){
-                        jTextField1.setText(name); 
-                        srcFile = jTextField1.getText();
-                        sourceFile = srcFile;
-                    }
-                    else {
-                        jLabel3.setForeground(Color.red);
-                        String simpleName = name.substring(name.lastIndexOf('/')+1);
-                        jLabel1.setText("unable to read:");
-                        jLabel2.setText("");
-                        jLabel3.setText(simpleName);
-                        return;
-                    }
-                    
-                    
-                    //System.out.println("file srcFile " + srcFile + " - sourceFile " + sourceFile);
-                    
-                    int dataRead = 0;
-                    try {
-                        dataRead = SRT.loadFile(sourceFile);
-                    } catch (IOException ex) {
-                    Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
-                    String simpleName = srcFile.substring(srcFile.lastIndexOf('/')+1);
-                    jLabel3.setForeground(Color.red);
-                    jLabel1.setText("unable to read:");
-                    jLabel2.setText("");
-                    jLabel3.setText(simpleName);
-                    return;
-                    }
-                    index = dataRead;
-        SRT.getgStats().setFilename(sourceFile);
-        SRT.getgStats().setIndex(dataRead);
-        SRT.setStatData();
-        SRT.getgStats().setFCPXMLstandalone(false);
-        
-        jLabel3.setForeground(Color.black);
-        jLabel1.setText("On "+SRT.getgStats().getDateStr() 
-                + " at "+SRT.getgStats().getStartTimeStr()); //+" to " + myPhantomOverlay.statfromSRT.getEndTimeStr()
-        jLabel2.setText("Duration: "+SRT.getgStats().getDurationInt()+"s - "
-                + SRT.getgStats().getIndex() +
-                " points read.");
-        jLabel3.setText("Alt Max: " + 
-                SRT.getgStats().getMaxAltFloat() + "m - Distance: "+SRT.getgStats().getDistance() +"m");
-        
-                    }   // end try
-                    catch( java.io.IOException e ) {}
-                }   // end for: through each dropped file
+            {
+                if (files.length == 0 || !validSrtFiles(files)) return;
+                selectedSourceFiles = files.clone();
+                IOException error = loadFlight(files[files.length - 1]);
+                if (error != null) showLoadError(files[files.length - 1].getName(), error);
+                updateSelectionSummary();
             }   // end filesDropped
         }); // end FileDrop.Listener
 
@@ -646,49 +613,39 @@ public class PhantomOverlay extends javax.swing.JFrame {
     }//GEN-LAST:event_jCheckBox1ActionPerformed
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-         if(index>0){
-             SRT.setStatData();
-             if(this.jCheckBox1.isSelected()){
-                try {
-                    SRT.convertToGPX(sourceFile+".GPX",index);
-                    System.out.println("DONE! Check the result in the file: " + sourceFile+".GPX");
-                    jLabel4.setForeground(Color.green);
-                    jLabel4.setText("✔");
-                 } catch (IOException ex) {
-                Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
-                jLabel4.setForeground(Color.red);
-                jLabel4.setText("✗");
-                }
-             }
-            if(jCheckBox2.isSelected()){
-                try {
-                    SRT.convertToKML(sourceFile+".kml",index); 
-                    jLabel7.setForeground(Color.green);
-                    jLabel7.setText("✔");
-                 } catch (IOException ex) {
-                Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);  
-                    jLabel7.setForeground(Color.red);
-                    jLabel7.setText("✗");
-                }
-                
-                System.out.println("DONE! Check the result in the file: " + sourceFile+".KML");
-            
-            }
-            if(jCheckBox3.isSelected()){
-                try {
-//                    SRT.convertToFCPXMLMotion(sourceFile+".Motion.fcpxml",index); 
-                    SRT.convertToFCPXMLText(sourceFile+".text.fcpxml",index); 
-                    jLabel8.setForeground(Color.green);
-                    jLabel8.setText("✔");
-                 } catch (IOException ex) {
-                Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
-                jLabel8.setForeground(Color.red);
-                jLabel8.setText("✗");
-                }
-                
-                System.out.println("DONE! Check the result in the file: " + sourceFile+".text.FCPXML");
-            
-            }
+        File[] files = selectedSourceFiles.length == 0 && !sourceFile.isEmpty()
+                ? new File[]{new File(sourceFile)} : selectedSourceFiles;
+        if (files.length == 0) return;
+        if (!jCheckBox1.isSelected() && !jCheckBox2.isSelected() && !jCheckBox3.isSelected()) {
+            JOptionPane.showMessageDialog(this, "Select at least one output format.", "No Output Selected",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        jLabel4.setText("");
+        jLabel7.setText("");
+        jLabel8.setText("");
+        List<BatchExportService.FileResult> results = new BatchExportService().exportFiles(
+                files, outputDirectory, jCheckBox1.isSelected(), jCheckBox2.isSelected(), jCheckBox3.isSelected());
+        StringBuilder report = new StringBuilder();
+        int exported = 0;
+        BatchExportService.FileResult lastLoaded = null;
+        for (BatchExportService.FileResult result : results) {
+            report.append(result.describe()).append('\n');
+            if (result.isSuccessful()) exported++;
+            if (result.getLoadError() == null) lastLoaded = result;
+        }
+        if (lastLoaded != null) {
+            loadFlight(lastLoaded.getSource());
+            updateExportIndicator(jLabel4, jCheckBox1.isSelected(), lastLoaded.wrote("GPX"), lastLoaded.failed("GPX"));
+            updateExportIndicator(jLabel7, jCheckBox2.isSelected(), lastLoaded.wrote("KML"), lastLoaded.failed("KML"));
+            updateExportIndicator(jLabel8, jCheckBox3.isSelected(), lastLoaded.wrote("FCPXML"), lastLoaded.failed("FCPXML"));
+        }
+        if (files.length > 1 || outputDirectory != null) {
+            String title = "Export complete: " + exported + " of " + files.length + " files";
+            String destination = outputDirectory == null ? "Source folders" : outputDirectory.getAbsolutePath();
+            report.append("\nOutput location: ").append(destination);
+            JOptionPane.showMessageDialog(this, report.toString(), title,
+                    exported == files.length ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         }
     }//GEN-LAST:event_jButton1ActionPerformed
 
@@ -700,45 +657,91 @@ public class PhantomOverlay extends javax.swing.JFrame {
         // TODO add your handling code here:
     }//GEN-LAST:event_jCheckBox2ActionPerformed
 
+    private void showLoadError(String fileName, IOException error) {
+        jLabel3.setForeground(Color.red);
+        jLabel1.setText("Unable to read:");
+        jLabel2.setText("");
+        jLabel3.setText(fileName);
+        jLabel3.setToolTipText(error.getMessage());
+        JOptionPane.showMessageDialog(this, error.getMessage(), "Unable to load SRT", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private boolean validSrtFiles(File[] files) {
+        for (File file : files) {
+            if (file == null || !file.getName().toLowerCase().endsWith(".srt")) {
+                String name = file == null ? "(unknown file)" : file.getName();
+                showLoadError(name, new IOException("Choose DJI flight subtitle files ending in .srt."));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private IOException loadFlight(File file) {
+        try {
+            String path = file.getCanonicalPath();
+            int dataRead = SRT.loadFile(path);
+            sourceFile = path;
+            index = dataRead;
+            jTextField1.setText(path);
+            SRT.getgStats().setFilename(path);
+            SRT.getgStats().setIndex(dataRead);
+            SRT.setStatData();
+            SRT.getgStats().setFCPXMLstandalone(false);
+            jLabel1.setText("On " + SRT.getgStats().getDateStr() + " at " + SRT.getgStats().getStartTimeStr());
+            jLabel2.setText("Duration: " + SRT.getgStats().getDurationInt() + "s - " + dataRead + " points read.");
+            jLabel3.setForeground(Color.black);
+            jLabel3.setText("Alt Max: " + SRT.getgStats().getMaxAltFloat() + "m - Distance: "
+                    + SRT.round(SRT.getgStats().getDistance(), 2) + "m");
+            jLabel4.setText("");
+            jLabel7.setText("");
+            jLabel8.setText("");
+            return null;
+        } catch (IOException error) {
+            return error;
+        }
+    }
+
+    private void updateSelectionSummary() {
+        if (selectedSourceFiles.length > 1) {
+            jLabel2.setText(selectedSourceFiles.length + " SRT files selected. Export will process all of them.");
+        }
+    }
+
+    private void updateExportIndicator(javax.swing.JLabel label, boolean selected, boolean succeeded, boolean failed) {
+        if (!selected) label.setText("");
+        else if (succeeded) {
+            label.setForeground(Color.green);
+            label.setText("✔");
+        } else if (failed) {
+            label.setForeground(Color.red);
+            label.setText("✗");
+        }
+    }
+
+    private void chooseOutputFolder() {
+        JFileChooser chooser = new JFileChooser(outputDirectory);
+        chooser.setDialogTitle("Choose Export Folder");
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setAcceptAllFileFilterUsed(false);
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            outputDirectory = chooser.getSelectedFile();
+        }
+    }
+
     private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
         // TODO add your handling code here:
         String srcFile = jTextField1.getText();
-        sourceFile = srcFile;
-        System.out.println("jTextFieldActionPerformed: srcFile =" + srcFile);
-               
-        int dataRead = 0;
-        try {
-             dataRead = SRT.loadFile(sourceFile);
-        } catch (IOException ex) {
-            Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
-            String simpleName = srcFile.substring(srcFile.lastIndexOf('/')+1);
-            jLabel3.setForeground(Color.red);
-            jLabel1.setText("unable to find :");
-            jLabel2.setText("");
-            jLabel3.setText(simpleName);
-            return;
-        }
-        index = dataRead;
-        
-        SRT.getgStats().setFilename(sourceFile);
-        SRT.getgStats().setIndex(dataRead);
-        SRT.setStatData();
-        
-        jLabel3.setForeground(Color.black);
-        jLabel1.setText("On "+SRT.getgStats().getDateStr() 
-                + " at "+SRT.getgStats().getStartTimeStr()); //+" to " + myPhantomOverlay.statfromSRT.getEndTimeStr()
-        jLabel2.setText("Duration: "+SRT.getgStats().getDurationInt()+"s - "
-                + SRT.getgStats().getIndex() +
-                " points read.");
-        jLabel3.setText("Alt Max: " + 
-                SRT.getgStats().getMaxAltFloat() + "m - Distance: "+SRT.round(SRT.getgStats().getDistance(),2) +"m");
+        File file = new File(srcFile);
+        if (!validSrtFiles(new File[]{file})) return;
+        IOException error = loadFlight(file);
+        if (error != null) showLoadError(file.getName(), error);
+        else selectedSourceFiles = new File[]{file};
         
     }//GEN-LAST:event_jTextField1ActionPerformed
 
     private void jMenuItem2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem2ActionPerformed
         // TODO add your handling code here:
-         String srcFile = "";
-         
         jLabel1.setText("");
         jLabel2.setText("");
         jLabel3.setText("");
@@ -748,46 +751,24 @@ public class PhantomOverlay extends javax.swing.JFrame {
         jLabel3.setForeground(Color.black);
          int returnVal = jFileChooser1.showOpenDialog(jFileChooser1);
             if(returnVal == JFileChooser.APPROVE_OPTION){
-                try {
-                    sourceFile = jFileChooser1.getSelectedFile().getCanonicalPath();
-                    srcFile = jFileChooser1.getSelectedFile().getName();
-                    jTextField1.setText(sourceFile);
-                } catch (IOException ex) {
-                    jLabel3.setForeground(Color.red);
-                    jLabel1.setText("Unable to find :");
-                    jLabel2.setText("");
-                    jLabel3.setText(sourceFile);
-                    Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
+                File[] files = jFileChooser1.getSelectedFiles();
+                if (files.length == 0 && jFileChooser1.getSelectedFile() != null) {
+                    files = new File[]{jFileChooser1.getSelectedFile()};
                 }
+                if (files.length == 0 || !validSrtFiles(files)) return;
+                selectedSourceFiles = files;
+                File selected = files[files.length - 1];
+                IOException error = loadFlight(selected);
+                if (error != null) {
+                    Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, error);
+                    showLoadError(selected.getName(), error);
+                }
+                updateSelectionSummary();
+                return;
             }
             else{
                 return;
             }
-            
-        int dataRead = 0;
-        try {
-            dataRead = SRT.loadFile(sourceFile);
-        } catch (IOException ex) {
-            Logger.getLogger(PhantomOverlay.class.getName()).log(Level.SEVERE, null, ex);
-            jLabel3.setForeground(Color.red);
-            jLabel1.setText("Unable to read:");
-            jLabel2.setText("");
-            jLabel3.setText(srcFile);
-            return;
-        }
-        index = dataRead;
-        
-        SRT.getgStats().setFilename(sourceFile);
-        SRT.getgStats().setIndex(dataRead);
-        SRT.setStatData();
-        
-        jLabel1.setText("On "+SRT.getgStats().getDateStr() 
-                + " at "+SRT.getgStats().getStartTimeStr()); //+" to " + myPhantomOverlay.statfromSRT.getEndTimeStr()
-        jLabel2.setText("Duration: "+SRT.getgStats().getDurationInt()+"s - "
-                + SRT.getgStats().getIndex() +
-                " points read.");
-        jLabel3.setText("Alt Max: " + 
-                SRT.getgStats().getMaxAltFloat() + "m - Distance: "+SRT.getgStats().getDistance() +"m");
     }//GEN-LAST:event_jMenuItem2ActionPerformed
 
     private void jTextField3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField3ActionPerformed
