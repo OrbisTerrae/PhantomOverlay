@@ -7,12 +7,8 @@ package phantom.overlay;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -72,8 +68,7 @@ public class SRT {
         
         File outFile = new File(filename);
         outFile.createNewFile();
-        FileWriter ofstream = new FileWriter(outFile);
-        BufferedWriter out = new BufferedWriter(ofstream);
+        BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
         simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-8);
@@ -172,8 +167,7 @@ public class SRT {
                 
         File outFile = new File(filename);
         outFile.createNewFile();
-        FileWriter ofstream = new FileWriter(outFile);
-        BufferedWriter out = new BufferedWriter(ofstream);
+        BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
         simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-7);
@@ -284,8 +278,7 @@ public class SRT {
                 
         File outFile = new File(filename);
         outFile.createNewFile();
-        FileWriter ofstream = new FileWriter(outFile);
-        BufferedWriter out = new BufferedWriter(ofstream);
+        BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
         simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-12);
@@ -564,8 +557,7 @@ public class SRT {
         /* offset algorithm: START */
         File outFile = new File(filename);
         outFile.createNewFile();
-        FileWriter ofstream = new FileWriter(outFile);
-        BufferedWriter out = new BufferedWriter(ofstream);
+        BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
          String simpleName;
         simpleName = filename.substring(filename.lastIndexOf('/')+1);
