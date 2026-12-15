@@ -13,10 +13,16 @@ import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Calendar;
 import java.util.Random;
+import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class SRT {
      private static gpsElement datafromSRT[];
@@ -26,7 +32,7 @@ public class SRT {
     public static double round(double value, int places) {
         if (places < 0) throw new IllegalArgumentException();
 
-        BigDecimal bd = new BigDecimal(value);
+        BigDecimal bd = BigDecimal.valueOf(value);
         bd = bd.setScale(places, RoundingMode.HALF_UP);
         return bd.doubleValue();
     }
@@ -630,124 +636,98 @@ public class SRT {
      return 0;
     }
     
-    public static int loadFile(String filename) throws IOException{
-    FileInputStream fstream = new FileInputStream(filename);
-    DataInputStream in = new DataInputStream(fstream);
-    BufferedReader br = new BufferedReader(new InputStreamReader(in));
-    String strLine;
-
-    String indexSRT="";
-    String offsetStart="";
-    String offsetEnd="";      
-    String homeGPS1SRT="";      
-    String homeGPS2SRT="";      
-    String dateSRT="";      
-    String timeSRT="";      
-    String droneGPS1SRT="";  
-    String droneGPS2SRT="";      
-    String AltitudeSRT="";      
-    String IsoSRT="";   
-    String ShutterSRT="";   
-    String EVSRT="";   
-    String FnumSRT="";
-    int nbdataread = 0;
-        
-    // mavic mini format has been updated
-    
-    // regular mavic format
-//2
-//00:00:02,000 --> 00:00:03,000
-//HOME(<lat>,<lon>) <date> <time>
-//GPS(<lat>,<lon>,<altitude>) BAROMETER:<value>
-//ISO:478 Shutter:30 EV: 0 Fnum:F2.8 
-
-    // mavic mini format - 2019
-//2
-//00:00:00,016 --> 00:00:00,033
-//<font size="36">FrameCnt : 2, DiffTime : 17ms
-//<date> <time>,<subsecond fields>
-//[iso : 100] [shutter : 1/160.0] [fnum : 280] [ev : 0] [ct : 5316] [color_md : default] </font>
-
-    
-    while ((strLine = br.readLine()) != null) {
-        if (strLine.compareTo("\n") != 0) {
-            indexSRT = strLine;
-            System.out.println("str1 SRT index : " + strLine + "\n");
+    public static int loadFile(String filename) throws IOException {
+        if (datafromSRT == null || exiffromSRT == null) {
+            new SRT();
         }
-
-        if((strLine = br.readLine()) != null){
-            String[] atoms = strLine.split(" --> ");               
-            if (atoms.length == 2){
-                offsetStart= atoms[0];
-                offsetEnd= atoms[1];
-                System.out.println("str2 SRT " + offsetStart + " xx " + offsetEnd + "\n");
-            }
+        if (gStats == null) {
+            gStats = new globalStats();
         }
-        
-        if((strLine = br.readLine()) != null){
-            String[] atoms = strLine.split(" "); 
-            if (atoms.length == 3){
+        Arrays.fill(datafromSRT, null);
+        Arrays.fill(exiffromSRT, null);
 
-                String[] GPSSTR = atoms[0].split(",");
-                homeGPS1SRT = GPSSTR[0].substring(5);
-                homeGPS2SRT = GPSSTR[1].replace(')',' ');
+        Pattern cuePattern = Pattern.compile("^(\\d+)\\s*$");
+        Pattern homePattern = Pattern.compile("^HOME\\(([^,]+),([^)]*)\\)\\s+(\\S+)\\s+(\\S+)\\s*$");
+        Pattern gpsPattern = Pattern.compile("^GPS\\(([^,]+),([^,]+),([^)]*)\\).*$");
+        Pattern exifPattern = Pattern.compile("ISO:(\\S+)\\s+Shutter:(\\S+)\\s+EV:\\s*(\\S+)\\s+Fnum:(\\S+)");
+        int count = 0;
 
-                dateSRT= atoms[1];
-                timeSRT= atoms[2];
-                System.out.println("str3 SRT " + homeGPS1SRT + " + " + homeGPS2SRT + "\n");
-            }
-         }
-        if((strLine = br.readLine()) != null){
-            String[] atoms = strLine.split(" "); 
-            if (atoms.length == 2){//GPS(<lat>,<lon>)
-                String[] GPSSTR = atoms[0].split(",");
-                droneGPS2SRT = GPSSTR[0].substring(4);
-                droneGPS1SRT = GPSSTR[1].replace(')',' ');
-                String[] ALTSTR = atoms[1].split(":");             
-                AltitudeSRT = ALTSTR[1];
-                System.out.println("str4 SRT lat " + droneGPS1SRT + " - lon " + droneGPS2SRT);
-                System.out.println("str4 SRT alt:" + AltitudeSRT + "\n");
-            }
-         }
-        if((strLine = br.readLine()) != null){
-            String[] atoms = strLine.split(" "); 
-            if (atoms.length == 5){
-                IsoSRT = atoms[0];
-                ShutterSRT = atoms[1];
-                EVSRT = atoms[2] + atoms[3];
-                FnumSRT = atoms[4];
-
-                System.out.println("str5 SRT " + IsoSRT + "\n");
-            }
-            else{
-                System.out.println("lenght: "+ atoms.length +"\n");
-                for(int i=0 ; i < atoms.length ; i++){
-                    System.out.println("Exif atom ["+i+"]: "+atoms[i]+"\n");
+        try (BufferedReader reader = Files.newBufferedReader(Paths.get(filename), StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                Matcher cue = cuePattern.matcher(line.trim());
+                if (!cue.matches()) {
+                    continue;
                 }
-                if (atoms.length == 4){
-                    IsoSRT = atoms[0];
-                    ShutterSRT = atoms[1];
-                    EVSRT = atoms[2];
-                    FnumSRT = atoms[3];
+
+                int cueNumber;
+                try {
+                    cueNumber = Integer.parseInt(cue.group(1));
+                } catch (NumberFormatException ex) {
+                    throw new IOException("Invalid SRT cue number: " + cue.group(1), ex);
                 }
+                if (cueNumber != count + 1) {
+                    throw new IOException("Unexpected SRT cue number " + cueNumber + "; expected " + (count + 1) + ".");
+                }
+                if (cueNumber >= datafromSRT.length) {
+                    throw new IOException("Flight exceeds the supported limit of " + (datafromSRT.length - 1) + " points.");
+                }
+
+                String timing = nextContentLine(reader);
+                if (timing == null || !timing.contains("-->")) {
+                    throw new IOException("Missing timing line for SRT cue " + cueNumber + ".");
+                }
+
+                String homeLine = nextContentLine(reader);
+                Matcher home = homeLine == null ? null : homePattern.matcher(homeLine);
+                if (home == null || !home.matches()) {
+                    throw new IOException("Invalid HOME data for SRT cue " + cueNumber + ".");
+                }
+
+                String gpsLine = nextContentLine(reader);
+                Matcher gps = gpsLine == null ? null : gpsPattern.matcher(gpsLine);
+                if (gps == null || !gps.matches()) {
+                    throw new IOException("Invalid GPS data for SRT cue " + cueNumber
+                            + ". This SRT format may not contain flight GPS data.");
+                }
+
+                String exifLine = nextContentLine(reader);
+                Matcher exif = exifLine == null ? null : exifPattern.matcher(exifLine);
+                if (exif == null || !exif.find()) {
+                    throw new IOException("Invalid camera metadata for SRT cue " + cueNumber + ".");
+                }
+
+                try {
+                    datafromSRT[cueNumber] = new gpsElement(
+                            home.group(1).trim(), home.group(2).trim(), home.group(3), home.group(4),
+                            gps.group(2).trim(), gps.group(1).trim(), gps.group(3).trim());
+                    exiffromSRT[cueNumber] = new exifElement(
+                            "ISO:" + exif.group(1), "Shutter:" + exif.group(2),
+                            "EV:" + exif.group(3), "Fnum:" + exif.group(4));
+                } catch (IllegalArgumentException ex) {
+                    throw new IOException("Invalid numeric data in SRT cue " + cueNumber + ".", ex);
+                }
+                count = cueNumber;
             }
-         }
-        if((strLine = br.readLine()) != null){
-             System.out.println("str6 SRT empty" + "\n");
         }
-        int i = Integer.parseInt(indexSRT);
 
-        System.out.println("data <" +i+ "> read\n");
-        datafromSRT[i] = new gpsElement(homeGPS1SRT, homeGPS2SRT, dateSRT, timeSRT, droneGPS1SRT, droneGPS2SRT, AltitudeSRT);
-        exiffromSRT[i] = new exifElement(IsoSRT, ShutterSRT, EVSRT,FnumSRT);
-
-        nbdataread = i;
+        if (count == 0) {
+            throw new IOException("No DJI flight GPS cues were found in " + filename + ".");
+        }
+        return count;
     }
-    in.close();
-    return nbdataread;
-} 
-    
-    
+
+    private static String nextContentLine(BufferedReader reader) throws IOException {
+        String line;
+        while ((line = reader.readLine()) != null) {
+            line = line.trim();
+            if (!line.isEmpty()) {
+                return line;
+            }
+        }
+        return null;
+    }
+
     public static int fixStatHomeData(){
     // fix when there are missing gps data
     int i;
