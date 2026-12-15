@@ -15,15 +15,15 @@ import java.nio.file.Paths;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Calendar;
-import java.util.Random;
 import java.util.Arrays;
+import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class SRT {
-     private static gpsElement datafromSRT[];
-     private static exifElement exiffromSRT[];
-     private static globalStats gStats;
+     private gpsElement datafromSRT[];
+     private exifElement exiffromSRT[];
+     private globalStats gStats;
 
     public static double round(double value, int places) {
         if (places < 0) throw new IllegalArgumentException();
@@ -33,6 +33,33 @@ public class SRT {
         return bd.doubleValue();
     }
 
+    private String outputName(String filename, String suffix) {
+        String name = new File(filename).getName();
+        if (name.toLowerCase().endsWith(suffix.toLowerCase())) {
+            name = name.substring(0, name.length() - suffix.length());
+        }
+        if (name.toLowerCase().endsWith(".srt")) {
+            name = name.substring(0, name.length() - 4);
+        }
+        return xmlEscape(name);
+    }
+
+    private String xmlEscape(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;");
+    }
+
+    private float normalizedAltitude(float altitude) {
+        float maximum = gStats.getMaxAltFloat();
+        if (!Float.isFinite(altitude) || !Float.isFinite(maximum) || maximum <= 0) return 0f;
+        float normalized = altitude / maximum;
+        return Float.isFinite(normalized) && normalized > 0 ? normalized : 0f;
+    }
+
     
     public SRT() {
         gStats = new globalStats();// init global variables
@@ -40,38 +67,38 @@ public class SRT {
         exiffromSRT = new exifElement[6000]; // 1 object per second = good margin
     }
     
-    public static exifElement[] getExiffromSRT() {
+    public exifElement[] getExiffromSRT() {
         return exiffromSRT;
     }
 
-    public static void setExiffromSRT(exifElement[] exiffromSRT) {
-        SRT.exiffromSRT = exiffromSRT;
+    public void setExiffromSRT(exifElement[] exiffromSRT) {
+        this.exiffromSRT = exiffromSRT;
     }
 
-    public static gpsElement[] getDatafromSRT() {
+    public gpsElement[] getDatafromSRT() {
         return datafromSRT;
     }
 
-    public static void setDatafromSRT(gpsElement[] datafromSRT) {
-        SRT.datafromSRT = datafromSRT;
+    public void setDatafromSRT(gpsElement[] datafromSRT) {
+        this.datafromSRT = datafromSRT;
     }
 
-    public static globalStats getgStats() {
+    public globalStats getgStats() {
         return gStats;
     }
 
-    public static void setgStats(globalStats gStats) {
-        SRT.gStats = gStats;
+    public void setgStats(globalStats gStats) {
+        this.gStats = gStats;
     }
  
-    public static int convertToKML(String filename, int dataRead) throws IOException{
+    public int convertToKML(String filename, int dataRead) throws IOException{
         
         File outFile = new File(filename);
         outFile.createNewFile();
         BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
-        simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-8);
+        simpleName = outputName(filename, ".kml");
        
         String KMLheader =""+
 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
@@ -80,8 +107,8 @@ public class SRT {
 " <name>Phantom Overlay "+simpleName+"</name>\n" +
 "  <Placemark>\n"+
 "   <name>Phantom Overlay "+
-                gStats.getDateStr()+" "+
-                gStats.getStartTimeStr()+
+                xmlEscape(gStats.getDateStr())+" "+
+                xmlEscape(gStats.getStartTimeStr())+
 "</name>\n";
         
         String KMLcloser =
@@ -95,10 +122,10 @@ public class SRT {
 "        <BalloonStyle>\n" +
 "        <bgColor>DF8DB2D8</bgColor>\n" +
 "        <textColor>FF134E96</textColor>\n" +
-"        <text>File: "+gStats.getFilename()+ "<br/>"+
-                "Date: "+gStats.getDateEUStr() +"<br/>"+
-                "Start: "+gStats.getStartTimeStr() +"<br/>"+
-                "End: "+gStats.getEndTimeStr() +"<br/>"+
+"        <text>File: "+xmlEscape(gStats.getFilename())+ "<br/>"+
+                "Date: "+xmlEscape(gStats.getDateEUStr()) +"<br/>"+
+                "Start: "+xmlEscape(gStats.getStartTimeStr()) +"<br/>"+
+                "End: "+xmlEscape(gStats.getEndTimeStr()) +"<br/>"+
                 "Duration: "+ gStats.getDurationInt() +"s<br/>"+
                 "Distance: "+ gStats.getDistance() +"m<br/>"+
                 "Max Alt: "+ gStats.getMaxAltFloat()  +"m<br/>");
@@ -163,14 +190,15 @@ public class SRT {
      return 0;
     }
     
-    public static int convertToFCPXMLMotion(String filename, int dataRead) throws IOException{
-                
+    public int convertToFCPXMLMotion(String filename, int dataRead) throws IOException{
+        if (dataRead < 1) throw new IOException("Motion FCPXML requires at least one SRT cue.");
+        int finalPointIndex = Math.max(1, dataRead - 1);
         File outFile = new File(filename);
         outFile.createNewFile();
         BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
-        simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-7);
+        simpleName = outputName(filename, ".Motion.fcpxml");
        
         String FCPXMLheader =""+
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n" +
@@ -206,12 +234,10 @@ public class SRT {
         float valeur;
         
         for (i = 1 ; i <= dataRead-1; i++){
-            valeur = datafromSRT[i].getAltFloat() / gStats.getMaxAltFloat();
-            if (valeur<0)
-                valeur=0;
+            valeur = normalizedAltitude(datafromSRT[i].getAltFloat());
             out.write(Float.toString(valeur)+"; ");
         }
-        valeur = datafromSRT[dataRead-1].getAltFloat()/ gStats.getMaxAltFloat();
+        valeur = normalizedAltitude(datafromSRT[finalPointIndex].getAltFloat());
         out.write(Float.toString(valeur));
         out.write("\"\nkeyTimes=\"");
         for (i = 1 ; i < dataRead-1; i++){
@@ -231,7 +257,7 @@ public class SRT {
                 valeur=0;
             out.write(Float.toString(valeur)+"; ");
         }
-        valeur = datafromSRT[dataRead-1].getAltFloat();
+        valeur = datafromSRT[finalPointIndex].getAltFloat();
         out.write(Float.toString(valeur));
         
         out.write("\"\nkeyTimes=\"");
@@ -251,7 +277,7 @@ public class SRT {
                 valeur = datafromSRT[i].getTempFloat();
                 out.write(Float.toString(valeur)+"; ");
             }
-            valeur = datafromSRT[dataRead-1].getTempFloat();
+            valeur = datafromSRT[finalPointIndex].getTempFloat();
             out.write(Float.toString(valeur));
             out.write("\"\nkeyTimes=\"");
         
@@ -274,14 +300,14 @@ public class SRT {
         return 0;
     }    
     
-    public static int convertToFCPXMLText(String filename, int dataRead) throws IOException{
+    public int convertToFCPXMLText(String filename, int dataRead) throws IOException{
                 
         File outFile = new File(filename);
         outFile.createNewFile();
         BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
         String simpleName;
-        simpleName = filename.substring(filename.lastIndexOf('/')+1,filename.length()-12);
+        simpleName = outputName(filename, ".text.fcpxml");
        
         String FCPXMLheader =""+
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n" +
@@ -335,13 +361,11 @@ public class SRT {
 "					<spine>\n");
         for (i = 1 ; i <= dataRead; i++){
             out.write("<title ref=\"TextFormatFileId\" name=\"Basic Title: ");
-            valeur = datafromSRT[i].getAltFloat() / gStats.getMaxAltFloat();
-            if (valeur<0)
-                valeur=0;
+            valeur = normalizedAltitude(datafromSRT[i].getAltFloat());
             out.write(Float.toString(valeur));
             out.write("\" duration=\"");
             out.write("10/10s\">\n<text>");
-            out.write(datafromSRT[i].getDateEUStr()+"\n");
+            out.write(xmlEscape(datafromSRT[i].getDateEUStr())+"\n");
             out.write("</text>\n</title>\n");
         }
         
@@ -354,13 +378,11 @@ public class SRT {
 "					<spine>\n");
          for (i = 1 ; i <= dataRead; i++){
             out.write("<title ref=\"TextFormatFileId\" name=\"Basic Title: ");
-            valeur = datafromSRT[i].getAltFloat() / gStats.getMaxAltFloat();
-            if (valeur<0)
-                valeur=0;
+            valeur = normalizedAltitude(datafromSRT[i].getAltFloat());
             out.write(Float.toString(valeur));
             out.write("\" duration=\"");
             out.write("10/10s\">\n<text>");
-            out.write(datafromSRT[i].getTimeStr()+"\n");
+            out.write(xmlEscape(datafromSRT[i].getTimeStr())+"\n");
             out.write("</text>\n</title>\n");
         }
          
@@ -375,13 +397,11 @@ public class SRT {
         
         for (i = 1 ; i <= dataRead; i++){
             out.write("<title ref=\"TextFormatFileId\" name=\"Basic Title: ");
-            valeur = datafromSRT[i].getAltFloat() / gStats.getMaxAltFloat();
-            if (valeur<0)
-                valeur=0;
+            valeur = normalizedAltitude(datafromSRT[i].getAltFloat());
             out.write(Float.toString(valeur));
             out.write("\" duration=\"");
             out.write("10/10s\">\n<text>");
-            out.write("Lat: "+datafromSRT[i].getLatShortStr() + " Lon: " +datafromSRT[i].getLonShortStr());
+            out.write("Lat: "+xmlEscape(datafromSRT[i].getLatShortStr()) + " Lon: " +xmlEscape(datafromSRT[i].getLonShortStr()));
             out.write("</text>\n</title>\n");
              
         }
@@ -395,9 +415,7 @@ public class SRT {
         
         for (i = 1 ; i <= dataRead; i++){
             out.write("<title ref=\"TextFormatFileId\" name=\"Basic Title: ");
-            valeur = datafromSRT[i].getAltFloat() / gStats.getMaxAltFloat();
-            if (valeur<0)
-                valeur=0;
+            valeur = normalizedAltitude(datafromSRT[i].getAltFloat());
             out.write(Float.toString(valeur));
             out.write("\" duration=\"");
             out.write("10/10s\">\n<text>");
@@ -416,7 +434,7 @@ public class SRT {
 "					<spine>\n");            
         for (i = 1 ; i <= dataRead; i++){
             out.write("<title ref=\"TextFormatFileId\" name=\"Basic Title: ");
-            out.write(exiffromSRT[i].getISOStr());
+            out.write(xmlEscape(exiffromSRT[i].getISOStr()));
             out.write("\" duration=\"");
             out.write("10/10s\">\n<text>");
             out.write("ISO: "+exiffromSRT[i].getISO() + 
@@ -439,7 +457,7 @@ public class SRT {
 "					<spine>\n");            
         for (i = 1 ; i <= dataRead; i++){
             out.write("<title name=\"Basic Title: ");
-            out.write("("+datafromSRT[i].getTimeStr()+")");
+            out.write("("+xmlEscape(datafromSRT[i].getTimeStr())+")");
             out.write("\" offset=\""+i+"s\" ref=\"TextFormatFileId\" duration=\"");
             out.write("1s\" role=\"titles.Overlay\">\n<text>\n");
             
@@ -477,7 +495,7 @@ public class SRT {
             if(gStats.isHasTemp()){
                 out.write(round(datafromSRT[i].getTempFloat(),1) +"° - ");
             }
-            out.write(datafromSRT[i].getTimeStr() + " - " + datafromSRT[i].getDateEUStr() +"");
+            out.write(xmlEscape(datafromSRT[i].getTimeStr()) + " - " + xmlEscape(datafromSRT[i].getDateEUStr()));
             out.write("</text-style>\n");
             
             out.write("<text-style ref=\"line"+i+"-2\">");
@@ -552,7 +570,7 @@ public class SRT {
         return 0;
     }
     
-    public static int convertToGPX(String filename, int dataRead) throws IOException{
+    public int convertToGPX(String filename, int dataRead) throws IOException{
         
         /* offset algorithm: START */
         File outFile = new File(filename);
@@ -560,7 +578,7 @@ public class SRT {
         BufferedWriter out = Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8);
         
          String simpleName;
-        simpleName = filename.substring(filename.lastIndexOf('/')+1);
+        simpleName = outputName(filename, ".GPX");
         
         String GPXheader =
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n" +
@@ -585,7 +603,7 @@ public class SRT {
 "</gpx>";
         
         out.write(GPXheader);
-        out.write("    <time>" +gStats.getDateStr()+"T"+gStats.getStartTimeStr()+"Z</time>\n");
+        out.write("    <time>" +xmlEscape(gStats.getDateStr())+"T"+xmlEscape(gStats.getStartTimeStr())+"Z</time>\n");
         out.write("    </metadata> \n");
         
         out.write("<trk>\n<name>"+simpleName+"</name>\n" +
@@ -603,9 +621,9 @@ public class SRT {
         int i=0;
         
         for (i = 1 ; i <= dataRead; i++){
-            out.write("  <trkpt lat=\"" + datafromSRT[i].getLatZeroStr() +"\" lon=\""+ datafromSRT[i].getLonZeroStr()+"\">\n");
-            out.write("      <ele>" + datafromSRT[i].getAltStr()+ "</ele>\n");
-            out.write("      <time>" +datafromSRT[i].getDateStr()+"T"+datafromSRT[i].getTimeStr()+"Z</time>\n");
+            out.write("  <trkpt lat=\"" + xmlEscape(datafromSRT[i].getLatZeroStr()) +"\" lon=\""+ xmlEscape(datafromSRT[i].getLonZeroStr())+"\">\n");
+            out.write("      <ele>" + xmlEscape(datafromSRT[i].getAltStr())+ "</ele>\n");
+            out.write("      <time>" +xmlEscape(datafromSRT[i].getDateStr())+"T"+xmlEscape(datafromSRT[i].getTimeStr())+"Z</time>\n");
             if(datafromSRT[i].isHasTemp() || datafromSRT[i].isHasHR()){
                 out.write("      <extensions>\n");
                 out.write("       <gpxtpx:TrackPointExtension>\n");
@@ -628,15 +646,15 @@ public class SRT {
      return 0;
     }
     
-    public static int loadFile(String filename) throws IOException {
+    public int loadFile(String filename) throws IOException {
         if (datafromSRT == null || exiffromSRT == null) {
             new SRT();
         }
         if (gStats == null) {
             gStats = new globalStats();
         }
-        Arrays.fill(datafromSRT, null);
-        Arrays.fill(exiffromSRT, null);
+        gpsElement[] parsedData = new gpsElement[datafromSRT.length];
+        exifElement[] parsedExif = new exifElement[exiffromSRT.length];
 
         Pattern cuePattern = Pattern.compile("^(\\d+)\\s*$");
         Pattern homePattern = Pattern.compile("^HOME\\(([^,]+),([^)]*)\\)\\s+(\\S+)\\s+(\\S+)\\s*$");
@@ -661,8 +679,10 @@ public class SRT {
                 if (cueNumber != count + 1) {
                     throw new IOException("Unexpected SRT cue number " + cueNumber + "; expected " + (count + 1) + ".");
                 }
-                if (cueNumber >= datafromSRT.length) {
-                    throw new IOException("Flight exceeds the supported limit of " + (datafromSRT.length - 1) + " points.");
+                if (cueNumber >= parsedData.length) {
+                    int newLength = Math.max(cueNumber + 1, parsedData.length * 2);
+                    parsedData = Arrays.copyOf(parsedData, newLength);
+                    parsedExif = Arrays.copyOf(parsedExif, newLength);
                 }
 
                 String timing = nextContentLine(reader);
@@ -673,7 +693,8 @@ public class SRT {
                 String homeLine = nextContentLine(reader);
                 Matcher home = homeLine == null ? null : homePattern.matcher(homeLine);
                 if (home == null || !home.matches()) {
-                    throw new IOException("Invalid HOME data for SRT cue " + cueNumber + ".");
+                    throw new IOException("SRT cue " + cueNumber + " has no HOME coordinates. "
+                            + "This subtitle appears to contain camera metadata only; GPS exports require a DJI flight SRT with HOME and GPS lines.");
                 }
 
                 String gpsLine = nextContentLine(reader);
@@ -690,10 +711,16 @@ public class SRT {
                 }
 
                 try {
-                    datafromSRT[cueNumber] = new gpsElement(
+                    gpsElement point = new gpsElement(
                             home.group(1).trim(), home.group(2).trim(), home.group(3), home.group(4),
                             gps.group(2).trim(), gps.group(1).trim(), gps.group(3).trim());
-                    exiffromSRT[cueNumber] = new exifElement(
+                    if (!Float.isFinite(point.getAltFloat())
+                            || (!point.isMissHomeData() && !validCoordinatePair(point.getHomeGPS1Float(), point.getHomeGPS2Float()))
+                            || (!point.isMissData() && !validCoordinatePair(point.getDroneGPS1Float(), point.getDroneGPS2Float()))) {
+                        throw new IllegalArgumentException("GPS or altitude values are non-finite or outside valid ranges.");
+                    }
+                    parsedData[cueNumber] = point;
+                    parsedExif[cueNumber] = new exifElement(
                             "ISO:" + exif.group(1), "Shutter:" + exif.group(2),
                             "EV:" + exif.group(3), "Fnum:" + exif.group(4));
                 } catch (IllegalArgumentException ex) {
@@ -706,6 +733,8 @@ public class SRT {
         if (count == 0) {
             throw new IOException("No DJI flight GPS cues were found in " + filename + ".");
         }
+        datafromSRT = parsedData;
+        exiffromSRT = parsedExif;
         return count;
     }
 
@@ -720,7 +749,13 @@ public class SRT {
         return null;
     }
 
-    public static int fixStatHomeData(){
+    private static boolean validCoordinatePair(float latitude, float longitude) {
+        return Float.isFinite(latitude) && Float.isFinite(longitude)
+                && latitude >= -90 && latitude <= 90
+                && longitude >= -180 && longitude <= 180;
+    }
+
+    public int fixStatHomeData(){
     // fix when there are missing gps data
     int i;
     float lastValidLat =(float) -123456789.0;
@@ -771,7 +806,7 @@ public class SRT {
     return 0;
     }
     
-    public static int fixStatData(){
+    public int fixStatData(){
     // fix when there are missing gps data
     int i;
     String lastValidLatStr ="N/A";
@@ -832,7 +867,7 @@ public class SRT {
     return 0;
 }
 
-    public static int setMarker(){
+    public int setMarker(){
     float maxAlti = 0;
     float maxSpeed = 0;
     int i,j,k = 1;
@@ -897,8 +932,9 @@ public class SRT {
     return 0;
     }
     
-    public static int setStatData(){
+    public int setStatData(){
     // parsing the table of STR elements to extract usefull info
+    gStats.resetFlightMotionState();
     float maxLat = (float) 0.0;
     float maxLon = (float) 0.0;
     float minLat = (float) 180.0;
@@ -909,7 +945,8 @@ public class SRT {
     String startT;
     String endT;
     String dateL;
-    Random rand = new Random();
+    // Keep synthesized telemetry stable when stats are recalculated or exports rerun.
+    Random rand = new Random(gStats.getFilename() == null ? 0L : gStats.getFilename().hashCode());
     
 //    System.out.println("setStartData temp="+gStats.isHasTemp());
     

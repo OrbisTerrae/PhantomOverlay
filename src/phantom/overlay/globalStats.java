@@ -92,6 +92,13 @@ public class globalStats {
         this.previousBearing = previousBearing;
     }
 
+    public void resetFlightMotionState() {
+        previousBearing = 0;
+        for (int i = 0; i < prevHSpeed.length; i++) {
+            prevHSpeed[i] = 0;
+        }
+    }
+
      
     public String getDateEUStr() {
         return DateEUStr;
