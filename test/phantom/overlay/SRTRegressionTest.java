@@ -114,10 +114,14 @@ public final class SRTRegressionTest {
         Files.write(batchSourceOne, (CUE1 + "\n" + CUE2).getBytes(StandardCharsets.UTF_8));
         Files.write(batchSourceTwo, (CUE1 + "\n" + CUE2).getBytes(StandardCharsets.UTF_8));
         Files.write(batchInvalid, "not a DJI flight subtitle".getBytes(StandardCharsets.UTF_8));
+        java.util.List<String> progressEvents = new java.util.ArrayList<>();
         java.util.List<BatchExportService.FileResult> batchResults = new BatchExportService().exportFiles(
                 new File[]{batchSourceOne.toFile(), batchSourceTwo.toFile(), batchInvalid.toFile()},
-                batchOutput.toFile(), true, true, true);
+                batchOutput.toFile(), true, true, true,
+                (completed, total, fileName) -> progressEvents.add(completed + "/" + total + ":" + fileName));
         check(batchResults.size() == 3, "batch exporter returns one result per input");
+        check(progressEvents.size() == 6 && progressEvents.get(0).startsWith("0/3:")
+                && progressEvents.get(progressEvents.size() - 1).startsWith("3/3:"), "batch progress reports file starts and completions");
         check(batchResults.get(0).isSuccessful() && batchResults.get(1).isSuccessful(), "valid inputs export despite a later invalid file");
         check(batchResults.get(0).getOutputs().get(0).contains("1_duplicate.srt")
                 && batchResults.get(1).getOutputs().get(0).contains("2_duplicate.srt"), "duplicate basenames receive distinct output names");
@@ -161,7 +165,7 @@ public final class SRTRegressionTest {
         Files.deleteIfExists(batchSourceTwo.getParent());
         Files.deleteIfExists(batchInvalid);
         Files.deleteIfExists(batchOutput);
-        System.out.println("Passed 36 regression checks.");
+        System.out.println("Passed 37 regression checks.");
     }
 
     private static org.w3c.dom.Document parseXml(Path path) throws Exception {

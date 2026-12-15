@@ -640,18 +640,36 @@ public class PhantomOverlay extends javax.swing.JFrame {
         progressDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         JPanel progressPanel = new JPanel(new BorderLayout(10, 10));
         progressPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 18, 14, 18));
-        progressPanel.add(new JLabel("Exporting " + inputFiles.length + " flight file(s)…"), BorderLayout.NORTH);
+        JLabel progressLabel = new JLabel("Preparing " + inputFiles.length + " flight file(s)…");
+        progressPanel.add(progressLabel, BorderLayout.NORTH);
         JProgressBar progressBar = new JProgressBar();
-        progressBar.setIndeterminate(true);
+        progressBar.setMinimum(0);
+        progressBar.setMaximum(inputFiles.length);
+        progressBar.setStringPainted(true);
         progressPanel.add(progressBar, BorderLayout.CENTER);
         progressDialog.setContentPane(progressPanel);
         progressDialog.pack();
         progressDialog.setLocationRelativeTo(this);
 
-        SwingWorker<List<BatchExportService.FileResult>, Void> worker = new SwingWorker<List<BatchExportService.FileResult>, Void>() {
+        SwingWorker<List<BatchExportService.FileResult>, ExportProgress> worker = new SwingWorker<List<BatchExportService.FileResult>, ExportProgress>() {
             @Override
             protected List<BatchExportService.FileResult> doInBackground() {
-                return new BatchExportService().exportFiles(inputFiles, destination, exportGpx, exportKml, exportFcpxml);
+                return new BatchExportService().exportFiles(inputFiles, destination, exportGpx, exportKml, exportFcpxml,
+                        (completed, total, fileName) -> publish(new ExportProgress(completed, total, fileName)));
+            }
+
+            @Override
+            protected void process(List<ExportProgress> updates) {
+                if (updates.isEmpty()) return;
+                ExportProgress progress = updates.get(updates.size() - 1);
+                progressBar.setValue(progress.completed);
+                progressBar.setString(progress.completed + " / " + progress.total);
+                if (progress.completed == progress.total) {
+                    progressLabel.setText("Finished " + progress.total + " flight file(s).");
+                } else {
+                    progressLabel.setText("Processing " + progress.fileName + " (" + (progress.completed + 1)
+                            + " of " + progress.total + ")");
+                }
             }
 
             @Override
@@ -677,6 +695,18 @@ public class PhantomOverlay extends javax.swing.JFrame {
         worker.execute();
         progressDialog.setVisible(true);
     }//GEN-LAST:event_jButton1ActionPerformed
+
+    private static final class ExportProgress {
+        private final int completed;
+        private final int total;
+        private final String fileName;
+
+        private ExportProgress(int completed, int total, String fileName) {
+            this.completed = completed;
+            this.total = total;
+            this.fileName = fileName;
+        }
+    }
 
     private void presentExportResults(File[] files, File destination, boolean exportGpx, boolean exportKml,
             boolean exportFcpxml, List<BatchExportService.FileResult> results) {

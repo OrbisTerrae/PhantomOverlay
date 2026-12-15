@@ -7,6 +7,11 @@ import java.util.List;
 
 /** Runs a multi-file export without depending on Swing components. */
 public final class BatchExportService {
+    @FunctionalInterface
+    public interface ProgressListener {
+        void onProgress(int completed, int total, String fileName);
+    }
+
     public static final class FileResult {
         private final File source;
         private final List<String> outputs = new ArrayList<>();
@@ -35,11 +40,17 @@ public final class BatchExportService {
 
     public List<FileResult> exportFiles(File[] sources, File outputDirectory,
             boolean exportGpx, boolean exportKml, boolean exportFcpxml) {
+        return exportFiles(sources, outputDirectory, exportGpx, exportKml, exportFcpxml, (completed, total, fileName) -> { });
+    }
+
+    public List<FileResult> exportFiles(File[] sources, File outputDirectory,
+            boolean exportGpx, boolean exportKml, boolean exportFcpxml, ProgressListener progressListener) {
         List<FileResult> results = new ArrayList<>();
         for (int i = 0; i < sources.length; i++) {
             File source = sources[i];
             FileResult result = new FileResult(source);
             results.add(result);
+            progressListener.onProgress(i, sources.length, source.getName());
             int cueCount;
             String sourcePath;
             try {
@@ -47,6 +58,7 @@ public final class BatchExportService {
                 cueCount = SRT.loadFile(sourcePath);
             } catch (IOException error) {
                 result.loadError = error.getMessage();
+                progressListener.onProgress(i + 1, sources.length, source.getName());
                 continue;
             }
 
@@ -63,6 +75,7 @@ public final class BatchExportService {
             if (exportGpx) export(result, "GPX", new File(directory, baseName + ".GPX"), cueCount, 0);
             if (exportKml) export(result, "KML", new File(directory, baseName + ".kml"), cueCount, 1);
             if (exportFcpxml) export(result, "FCPXML", new File(directory, baseName + ".text.fcpxml"), cueCount, 2);
+            progressListener.onProgress(i + 1, sources.length, source.getName());
         }
         return results;
     }
