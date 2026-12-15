@@ -6,6 +6,7 @@
 package phantom.overlay;
 
 import java.awt.Color;
+import java.awt.BorderLayout;
 import java.awt.Image;
 import java.awt.Toolkit;
 import java.io.File;
@@ -18,8 +19,13 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.ImageIcon;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -624,8 +630,56 @@ public class PhantomOverlay extends javax.swing.JFrame {
         jLabel4.setText("");
         jLabel7.setText("");
         jLabel8.setText("");
-        List<BatchExportService.FileResult> results = new BatchExportService().exportFiles(
-                files, outputDirectory, jCheckBox1.isSelected(), jCheckBox2.isSelected(), jCheckBox3.isSelected());
+        File[] inputFiles = files.clone();
+        File destination = outputDirectory;
+        boolean exportGpx = jCheckBox1.isSelected();
+        boolean exportKml = jCheckBox2.isSelected();
+        boolean exportFcpxml = jCheckBox3.isSelected();
+        jButton1.setEnabled(false);
+        JDialog progressDialog = new JDialog(this, "Exporting Flights", true);
+        progressDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+        JPanel progressPanel = new JPanel(new BorderLayout(10, 10));
+        progressPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 18, 14, 18));
+        progressPanel.add(new JLabel("Exporting " + inputFiles.length + " flight file(s)…"), BorderLayout.NORTH);
+        JProgressBar progressBar = new JProgressBar();
+        progressBar.setIndeterminate(true);
+        progressPanel.add(progressBar, BorderLayout.CENTER);
+        progressDialog.setContentPane(progressPanel);
+        progressDialog.pack();
+        progressDialog.setLocationRelativeTo(this);
+
+        SwingWorker<List<BatchExportService.FileResult>, Void> worker = new SwingWorker<List<BatchExportService.FileResult>, Void>() {
+            @Override
+            protected List<BatchExportService.FileResult> doInBackground() {
+                return new BatchExportService().exportFiles(inputFiles, destination, exportGpx, exportKml, exportFcpxml);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<BatchExportService.FileResult> results = get();
+                    progressDialog.dispose();
+                    jButton1.setEnabled(true);
+                    presentExportResults(inputFiles, destination, exportGpx, exportKml, exportFcpxml, results);
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    progressDialog.dispose();
+                    jButton1.setEnabled(true);
+                    JOptionPane.showMessageDialog(PhantomOverlay.this, error.getMessage(), "Export Interrupted", JOptionPane.ERROR_MESSAGE);
+                } catch (java.util.concurrent.ExecutionException error) {
+                    progressDialog.dispose();
+                    jButton1.setEnabled(true);
+                    Throwable cause = error.getCause() == null ? error : error.getCause();
+                    JOptionPane.showMessageDialog(PhantomOverlay.this, cause.getMessage(), "Export Failed", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+        worker.execute();
+        progressDialog.setVisible(true);
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+    private void presentExportResults(File[] files, File destination, boolean exportGpx, boolean exportKml,
+            boolean exportFcpxml, List<BatchExportService.FileResult> results) {
         StringBuilder report = new StringBuilder();
         int exported = 0;
         BatchExportService.FileResult lastLoaded = null;
@@ -636,18 +690,18 @@ public class PhantomOverlay extends javax.swing.JFrame {
         }
         if (lastLoaded != null) {
             loadFlight(lastLoaded.getSource());
-            updateExportIndicator(jLabel4, jCheckBox1.isSelected(), lastLoaded.wrote("GPX"), lastLoaded.failed("GPX"));
-            updateExportIndicator(jLabel7, jCheckBox2.isSelected(), lastLoaded.wrote("KML"), lastLoaded.failed("KML"));
-            updateExportIndicator(jLabel8, jCheckBox3.isSelected(), lastLoaded.wrote("FCPXML"), lastLoaded.failed("FCPXML"));
+            updateExportIndicator(jLabel4, exportGpx, lastLoaded.wrote("GPX"), lastLoaded.failed("GPX"));
+            updateExportIndicator(jLabel7, exportKml, lastLoaded.wrote("KML"), lastLoaded.failed("KML"));
+            updateExportIndicator(jLabel8, exportFcpxml, lastLoaded.wrote("FCPXML"), lastLoaded.failed("FCPXML"));
         }
-        if (files.length > 1 || outputDirectory != null) {
+        if (files.length > 1 || destination != null) {
             String title = "Export complete: " + exported + " of " + files.length + " files";
-            String destination = outputDirectory == null ? "Source folders" : outputDirectory.getAbsolutePath();
-            report.append("\nOutput location: ").append(destination);
+            String outputLocation = destination == null ? "Source folders" : destination.getAbsolutePath();
+            report.append("\nOutput location: ").append(outputLocation);
             JOptionPane.showMessageDialog(this, report.toString(), title,
                     exported == files.length ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         }
-    }//GEN-LAST:event_jButton1ActionPerformed
+    }
 
     private void jCheckBox3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jCheckBox3ActionPerformed
         // TODO add your handling code here:
