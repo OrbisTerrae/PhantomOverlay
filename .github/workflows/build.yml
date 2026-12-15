@@ -17,7 +17,7 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
       - name: Build and run regression checks
-        run: ant test-regression jar
+        run: ant clean test-regression jar
 
   package-macos:
     runs-on: macos-latest
@@ -28,6 +28,6 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Run regression checks and build the macOS app
-        run: ant test-regression "Phantom Overlay"
+        run: ant clean test-regression "Phantom Overlay"
       - name: Verify the app launcher
         run: test -x "dist/Phantom Overlay.app/Contents/MacOS/Phantom Overlay"
